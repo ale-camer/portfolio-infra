@@ -142,7 +142,9 @@ jobs:
                   f"> Neon PostgreSQL: `{statuses['postgres']}`"
               )
 
-          send_whatsapp_notification(msg)
-          if ok_count < 3:
+          notify_ok = True
+          if os.getenv("WHATSAPP_PHONE", "").strip():
+              notify_ok = send_whatsapp_notification(msg)
+          if ok_count < 3 or not notify_ok:
               sys.exit(1)
           EOF

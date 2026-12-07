@@ -9,7 +9,9 @@ from __future__ import annotations
 from datetime import datetime, timezone
 import argparse
 import json
+import os
 import subprocess
+import sys
 import time
 import urllib.request
 from typing import Dict, List, Tuple
@@ -89,9 +91,10 @@ def run_uptime_check(force_notify: bool = False) -> bool:
 
     is_monday = datetime.now(timezone.utc).weekday() == 0
     should_send = (not all_ok) or force_notify or is_monday or (trigger != "Automático")
-    if should_send:
-        send_whatsapp_notification(msg)
-    return all_ok
+    notify_ok = True
+    if should_send and os.getenv("WHATSAPP_PHONE", "").strip():
+        notify_ok = send_whatsapp_notification(msg)
+    return all_ok and notify_ok
 
 
 def run_finops_audit(force_notify: bool = False) -> bool:
@@ -158,9 +161,10 @@ def run_finops_audit(force_notify: bool = False) -> bool:
 
     is_first_of_month = datetime.now(timezone.utc).day == 1
     should_send = (not all_ok) or force_notify or is_first_of_month or (trigger != "Automático")
-    if should_send:
-        send_whatsapp_notification(msg)
-    return all_ok
+    notify_ok = True
+    if should_send and os.getenv("WHATSAPP_PHONE", "").strip():
+        notify_ok = send_whatsapp_notification(msg)
+    return all_ok and notify_ok
 
 
 def main() -> None:
@@ -169,12 +173,16 @@ def main() -> None:
     parser.add_argument("--force-notify", action="store_true")
     args = parser.parse_args()
 
+    ok_uptime = True
+    ok_finops = True
     if args.mode in ("uptime", "both"):
-        run_uptime_check(force_notify=args.force_notify)
+        ok_uptime = run_uptime_check(force_notify=args.force_notify)
     if args.mode in ("finops", "both"):
         if args.mode == "both":
-            time.sleep(9)
-        run_finops_audit(force_notify=args.force_notify)
+            time.sleep(2)
+        ok_finops = run_finops_audit(force_notify=args.force_notify)
+    if not (ok_uptime and ok_finops):
+        sys.exit(1)
 
 
 if __name__ == "__main__":
